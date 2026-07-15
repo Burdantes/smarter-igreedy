@@ -43,3 +43,17 @@ def small_world(seed=0, probe_frac=0.2, p_dev=0.15, n_ases=120):
     g = generate_as_graph(n_ases=n_ases, n_tier1=4, frac_mid=0.25, rng=rng)
     sites = place_anycast_sites(g, k_sites=3, rng=rng)
     return build_world(g, sites, p_dev=p_dev, probe_frac=probe_frac, rng=rng)
+
+
+# --- appended in Task 4 ---
+from route_bed.ensemble_estimator import EnsembleEstimator
+
+
+def make_setup(seed=0, m=80, p_dev=0.2, probe_frac=0.3, n_ases=100):
+    rng = np.random.default_rng(seed)
+    g = generate_as_graph(n_ases=n_ases, n_tier1=4, frac_mid=0.25, rng=rng)
+    sites = place_anycast_sites(g, k_sites=3, rng=rng)
+    world = build_world(g, sites, p_dev=p_dev, probe_frac=probe_frac,
+                        rng=rng)
+    est = EnsembleEstimator(g, sites, p_dev=p_dev, m_worlds=m, rng=rng)
+    return g, sites, world, est

@@ -29,3 +29,17 @@ def six_as_graph():
         [(0, 1, PEER),
          (2, 0, PROVIDER), (3, 1, PROVIDER),
          (4, 2, PROVIDER), (5, 2, PROVIDER), (5, 3, PROVIDER)])
+
+
+# --- appended in Task 3 ---
+import numpy as np
+
+from route_bed.as_graph import generate_as_graph, place_anycast_sites
+from route_bed.world import build_world
+
+
+def small_world(seed=0, probe_frac=0.2, p_dev=0.15, n_ases=120):
+    rng = np.random.default_rng(seed)
+    g = generate_as_graph(n_ases=n_ases, n_tier1=4, frac_mid=0.25, rng=rng)
+    sites = place_anycast_sites(g, k_sites=3, rng=rng)
+    return build_world(g, sites, p_dev=p_dev, probe_frac=probe_frac, rng=rng)

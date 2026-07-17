@@ -48,8 +48,11 @@ def test_audit_share_pays_when_task_pool_is_tiny():
     # model information at looking glasses.
     gains = []
     for seed in range(4):
-        cfg = TrialConfig(**QUICK, probe_frac=0.02, p_dev=0.3,
-                          alphas=(0.0, 0.5), seed=seed)
+        # m_worlds=1000, not QUICK's 250: ~20 audit observations filter out
+        # every world in a 250-sample prior (degenerate max-match fallback),
+        # which under-powers the pin. The claim holds 4/4 seeds at M=1000.
+        cfg = TrialConfig(**{**QUICK, 'm_worlds': 1000}, probe_frac=0.02,
+                          p_dev=0.3, alphas=(0.0, 0.5), seed=seed)
         r = run_trial(cfg)
         gains.append(r['ensemble_a0.5'][40]['exact']
                      - r['ensemble_a0.0'][40]['exact'])

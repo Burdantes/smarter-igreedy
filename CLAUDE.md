@@ -23,6 +23,15 @@ lever; auditing per-node offsets ≈ never pays for geolocation — it's the
 disciplining/boundary case for the framework. Summary: `recursive_bed/RESULTS.md`;
 how-to: `recursive_bed/README.md`; figures: `recursive_bed/plots/`.
 
+**Route-BED study (routing, the predicted positive case):** `route_bed/`
+instantiates task-vs-audit for anycast route prediction on a synthetic
+Gao-Rexford AS world — task = traceroute from a probe-holding stub AS,
+audit = looking-glass query at a transit AS, answer = every stub's AS
+path. STUDY.md predicts auditing pays here (non-poolable policy,
+probe-less graph regions). Self-contained; see `route_bed/README.md`,
+findings in `route_bed/RESULTS.md`, spec in
+`docs/superpowers/specs/2026-07-14-route-bed-design.md`.
+
 ---
 
 ## Data pipeline

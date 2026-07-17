@@ -96,3 +96,99 @@ def _nearest_measured(graph, g, measured):
                 nxt.append(v)
         frontier = nxt
     return None
+
+
+def _sample_cands(task_cands, audit_cands, rng, n_cands):
+    cands = ([('task', g) for g in task_cands]
+             + [('audit', x) for x in audit_cands])
+    if len(cands) > n_cands:
+        idx = rng.choice(len(cands), size=n_cands, replace=False)
+        cands = [cands[i] for i in idx]
+    return cands
+
+
+def greedy_pick(estimator, task_cands, audit_cands, groups_sample, rng,
+                n_cands=40):
+    """Minimize expected posterior disagreement. Each candidate's outcome
+    under each surviving world partitions the ensemble, so the expectation
+    is exact (this is the routing analogue of the info_gain support-set
+    utility, but computed from precomputed worlds — no simulation)."""
+    cands = _sample_cands(task_cands, audit_cands, rng, n_cands)
+    alive_idx = np.nonzero(estimator.alive)[0]
+    if len(alive_idx) == 0:
+        return cands[int(rng.integers(len(cands)))]
+    sols = [estimator.worlds[i] for i in alive_idx]
+    group_paths = {g: [s.path(g) for s in sols] for g in groups_sample}
+
+    def subset_disagreement(indices):
+        total = 0.0
+        for g in groups_sample:
+            counts = collections.Counter(group_paths[g][i] for i in indices)
+            total += 1.0 - max(counts.values()) / len(indices)
+        return total / len(groups_sample)
+
+    best, best_score = None, None
+    for kind, a in cands:
+        outcome = collections.defaultdict(list)
+        for i, s in enumerate(sols):
+            outcome[s.path(a)].append(i)
+        exp = sum(len(ix) / len(sols) * subset_disagreement(ix)
+                  for ix in outcome.values())
+        if best_score is None or exp < best_score:
+            best, best_score = (kind, a), exp
+    return best
+
+
+def oracle_pick(world, estimator, task_cands, audit_cands, groups_sample,
+                rng, n_cands=40):
+    """CHEATS (by design, like Perfect_Geolocator): scores each candidate
+    by the TRUE exact-match rate after observing its TRUE outcome. Must
+    run with the world unlocked."""
+    cands = _sample_cands(task_cands, audit_cands, rng, n_cands)
+    truth = {g: world.true_path(g) for g in groups_sample}
+    best, best_exact = None, -1.0
+    for kind, a in cands:
+        fork = estimator.fork_state()
+        fork.observe(a, world.true_path(a))
+        preds = fork.predict_all(groups_sample)
+        exact = float(np.mean([preds[g][1] == truth[g]
+                               for g in groups_sample]))
+        if exact > best_exact:
+            best, best_exact = (kind, a), exact
+    return best
+
+
+def run_adaptive(world, estimator, budget, eval_points, groups, picker,
+                 rng, group_sample_size=60, locked=True):
+    """Adaptive selection loop. picker(estimator, task_cands, audit_cands,
+    groups_sample, rng) -> (kind, id). Each candidate is used at most
+    once. locked=False is for the oracle picker only (the sanctioned
+    cheat)."""
+    task_cands = set(world.probe_groups)
+    audit_cands = set(world.lg_ases)
+    snapshots = {}
+    eval_set = set(eval_points)
+    ctx = inference_mode(world) if locked else contextlib.nullcontext()
+    last = 0
+    with ctx:
+        for i in range(1, budget + 1):
+            if not task_cands and not audit_cands:
+                break
+            sample = [int(g) for g in rng.choice(
+                groups, size=min(group_sample_size, len(groups)),
+                replace=False)]
+            kind, x = picker(estimator, sorted(task_cands),
+                             sorted(audit_cands), sample, rng)
+            if kind == 'task':
+                obs = world.traceroute(x)
+                task_cands.discard(x)
+            else:
+                obs = world.looking_glass(x)
+                audit_cands.discard(x)
+            estimator.observe(x, obs)
+            last = i
+            if i in eval_set:
+                snapshots[i] = estimator.predict_all(groups)
+        if last and last not in snapshots:
+            snapshots[last] = estimator.predict_all(groups)
+    return snapshots

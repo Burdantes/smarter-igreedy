@@ -50,11 +50,11 @@ def test_oracle_pick_returns_valid_candidate():
     g, sites, world, est = make_setup(seed=5, m=40)
     rng = np.random.default_rng(5)
     sample = g.stubs[:20]
-    pick = oracle_pick(world, est, world.probe_groups[:5],
-                       world.lg_ases[:5], sample, rng, n_cands=6)
+    pick = oracle_pick(world, est, world.task_probes[:5],
+                       world.audit_probes[:5], sample, rng, n_cands=6)
     kind, x = pick
-    assert (kind == 'task' and x in world.probe_groups[:5]) or \
-           (kind == 'audit' and x in world.lg_ases[:5])
+    assert (kind == 'task' and x in world.task_probes[:5]) or \
+           (kind == 'audit' and x in world.audit_probes[:5])
 
 
 def test_run_adaptive_greedy_smoke():
@@ -99,9 +99,9 @@ def test_run_adaptive_oracle_unlocked_smoke():
 
 def test_run_adaptive_stops_when_pools_run_dry():
     g, sites, world, est = make_setup(seed=9, m=30, probe_frac=0.05)
-    world.lg_ases = world.lg_ases[:2]
-    world._lg_set = set(world.lg_ases)
-    n_pool = len(world.probe_groups) + 2
+    world.audit_probes = world.audit_probes[:2]
+    world._audit_set = set(world.audit_probes)
+    n_pool = len(world.task_probes) + 2
     rng = np.random.default_rng(9)
     snaps = run_adaptive(world, est, budget=n_pool + 50,
                          eval_points=[n_pool + 50], groups=g.stubs,

@@ -50,7 +50,7 @@ def test_fixed_alpha_degree_mode_picks_hubs():
 def test_run_schedule_snapshots_at_eval_points_and_end():
     g, sites, world, est = make_setup(seed=3)
     rng = np.random.default_rng(3)
-    sched = fixed_alpha_schedule(world.probe_groups, world.lg_ases,
+    sched = fixed_alpha_schedule(world.task_probes, world.audit_probes,
                                  budget=12, alpha=0.25, rng=rng)
     assert len(sched) == 12
     snaps = run_schedule(world, est, sched, [5, 10, 999], g.stubs[:15])

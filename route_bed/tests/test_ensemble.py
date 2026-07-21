@@ -13,18 +13,18 @@ def test_true_world_never_filtered():
     est.worlds = est.worlds + [run_bgp(g, sites, world.policy)]
     est._reset()
     with inference_mode(world):
-        for x in world.probe_groups[:10]:
-            est.observe(x, world.traceroute(x))
-        for x in world.lg_ases[:10]:
-            est.observe(x, world.looking_glass(x))
+        for x in world.task_probes[:10]:
+            est.observe(x, world.measure(x))
+        for x in world.audit_probes[:10]:
+            est.observe(x, world.measure(x))
     assert est.alive[-1]
 
 
 def test_observed_group_predicted_exactly():
     g, sites, world, est = make_setup()
-    g0 = world.probe_groups[0]
+    g0 = world.task_probes[0]
     with inference_mode(world):
-        path = world.traceroute(g0)
+        path = world.measure(g0)
         est.observe(g0, path)
         site, pred, weight = est.predict(g0)
     assert pred == path and weight == 1.0
@@ -49,8 +49,8 @@ def test_uncertainty_decreases_on_average():
         groups = g.stubs
         before = est.total_uncertainty(groups)
         with inference_mode(world):
-            for x in world.probe_groups[:8]:
-                est.observe(x, world.traceroute(x))
+            for x in world.task_probes[:8]:
+                est.observe(x, world.measure(x))
         drops.append(before - est.total_uncertainty(groups))
     assert np.mean(drops) > 0
 
@@ -67,8 +67,8 @@ def test_fork_shares_worlds_but_not_state():
 def test_fork_state_preserves_filtering():
     g, sites, world, est = make_setup(m=30)
     with inference_mode(world):
-        g0 = world.probe_groups[0]
-        est.observe(g0, world.traceroute(g0))
+        g0 = world.task_probes[0]
+        est.observe(g0, world.measure(g0))
     f = est.fork_state()
     assert (f.alive == est.alive).all()
     assert f.observed == est.observed

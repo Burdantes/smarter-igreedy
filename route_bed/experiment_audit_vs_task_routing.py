@@ -36,6 +36,10 @@ def main():
     ap.add_argument('--n-ases', type=int, default=1000)
     ap.add_argument('--m-worlds', type=int, default=2000)
     ap.add_argument('--budget', type=int, default=200)
+    ap.add_argument('--audit-probe-frac', type=float, default=1.0,
+                    help='fraction of transit ASes hosting an audit probe '
+                         '(1.0 = a probe at every transit; <1 = a realistic '
+                         'limited transit fleet)')
     ap.add_argument('--jobs', type=int, default=os.cpu_count())
     ap.add_argument('--quick', action='store_true', help='tiny smoke run')
     args = ap.parse_args()
@@ -47,7 +51,8 @@ def main():
     fig, axes = plt.subplots(1, len(rhos), figsize=(11, 4), sharey=True)
     for ax, rho in zip(axes, rhos):
         cfgs = [TrialConfig(n_ases=args.n_ases, m_worlds=args.m_worlds,
-                            budget=args.budget, probe_frac=rho, seed=s)
+                            budget=args.budget, probe_frac=rho,
+                            audit_probe_frac=args.audit_probe_frac, seed=s)
                 for s in range(args.seeds)]
         with ProcessPoolExecutor(max_workers=args.jobs) as ex:
             per_seed = list(ex.map(run_trial, cfgs))
@@ -73,7 +78,8 @@ def main():
     axes[0].set_ylabel('exact-path match rate (all user groups)')
     axes[0].legend(fontsize=7)
     fig.suptitle('Task vs audit: anycast route prediction '
-                 f'({args.seeds} seeds, 95% CI)')
+                 f'({args.seeds} seeds, 95% CI; '
+                 f'audit_probe_frac={args.audit_probe_frac})')
     fig.tight_layout()
     for ext in ('pdf', 'png'):
         fig.savefig(os.path.join(FIG_DIR, f'audit_vs_task_routing.{ext}'),

@@ -40,7 +40,7 @@ def run_one_seed(cfg):
     for alpha in (0.0, 0.2):
         srng = np.random.default_rng((cfg.seed, int(alpha * 100)))
         sched = strategies.fixed_alpha_schedule(
-            world.probe_groups, world.lg_ases, cfg.budget, alpha, srng)
+            world.task_probes, world.audit_probes, cfg.budget, alpha, srng)
         snaps = strategies.run_schedule(world, base.fork(), sched,
                                         eval_points, groups)
         out[f'random_a{alpha:.1f}'] = fill_scores(snaps, eval_points,

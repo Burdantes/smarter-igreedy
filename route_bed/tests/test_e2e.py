@@ -72,7 +72,7 @@ def test_oracle_at_least_matches_random_selection():
 
         srng = np.random.default_rng(seed + 100)
         sched = strategies.fixed_alpha_schedule(
-            world.probe_groups, world.lg_ases, 12, 0.2, srng)
+            world.task_probes, world.audit_probes, 12, 0.2, srng)
         r_snaps = strategies.run_schedule(world, base.fork(), sched, [12],
                                           groups)
         r_score = fill_scores(r_snaps, [12], world, groups)[12]['exact']

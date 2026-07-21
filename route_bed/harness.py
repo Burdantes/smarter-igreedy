@@ -18,6 +18,7 @@ class TrialConfig:
     k_sites: int = 8
     p_dev: float = 0.15
     probe_frac: float = 0.1
+    audit_probe_frac: float = 1.0
     m_worlds: int = 2000
     budget: int = 200
     eval_every: int = 25
@@ -55,7 +56,8 @@ def run_trial(cfg):
     graph = generate_as_graph(cfg.n_ases, cfg.n_tier1, cfg.frac_mid,
                               rng=rng)
     sites = place_anycast_sites(graph, cfg.k_sites, rng)
-    world = build_world(graph, sites, cfg.p_dev, cfg.probe_frac, rng)
+    world = build_world(graph, sites, cfg.p_dev, cfg.probe_frac, rng,
+                        audit_probe_frac=cfg.audit_probe_frac)
     groups = graph.stubs
     eval_points = list(range(cfg.eval_every, cfg.budget + 1,
                              cfg.eval_every))
@@ -66,7 +68,7 @@ def run_trial(cfg):
     for alpha in cfg.alphas:
         srng = np.random.default_rng((cfg.seed, int(round(alpha * 100))))
         schedule = strategies.fixed_alpha_schedule(
-            world.probe_groups, world.lg_ases, cfg.budget, alpha, srng)
+            world.task_probes, world.audit_probes, cfg.budget, alpha, srng)
         snaps = strategies.run_schedule(world, base.fork(), schedule,
                                         eval_points, groups)
         results[f'ensemble_a{alpha:.1f}'] = fill_scores(
@@ -82,7 +84,7 @@ def _path_copy_run(world, graph, usm, schedule, eval_points, groups):
     eval_set = set(eval_points)
     with inference_mode(world):
         for i, (kind, x) in enumerate(schedule, start=1):
-            observed[x] = world.traceroute(x)  # alpha=0: tasks only
+            observed[x] = world.measure(x)  # alpha=0: task probes only
             if i in eval_set or i == len(schedule):
                 snaps[i] = strategies.path_copy_predict(
                     graph, usm, dict(observed), groups)

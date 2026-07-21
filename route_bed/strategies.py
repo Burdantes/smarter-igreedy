@@ -9,27 +9,29 @@ import numpy as np
 from route_bed.world import inference_mode
 
 
-def fixed_alpha_schedule(probe_groups, lg_ases, budget, alpha, rng,
+def fixed_alpha_schedule(task_probes, audit_probes, budget, alpha, rng,
                          audit_mode='random', graph=None):
-    """round(alpha*budget) audit (looking-glass) measurements + the rest
-    task traceroutes, shuffled together. Sampling is without replacement
-    and capped at pool sizes, so the schedule may be shorter than the
-    budget — running dry IS the scarcity the study is about.
+    """round(alpha*budget) audit measurements (from transit probes) + the
+    rest task measurements (from user-group probes), shuffled together.
+    Both use the same device (world.measure); the split is over WHICH probe
+    the reading comes from. Sampling is without replacement and capped at
+    pool sizes, so the schedule may be shorter than the budget — running dry
+    IS the scarcity the study is about.
 
-    audit_mode='degree' (requires graph): take the highest-degree LG ASes
-    instead of random ones."""
-    n_audit = min(int(round(alpha * budget)), len(lg_ases))
-    n_task = min(budget - n_audit, len(probe_groups))
+    audit_mode='degree' (requires graph): take the highest-degree transit
+    probes instead of random ones."""
+    n_audit = min(int(round(alpha * budget)), len(audit_probes))
+    n_task = min(budget - n_audit, len(task_probes))
     if audit_mode == 'degree':
         if graph is None:
             raise ValueError("audit_mode='degree' requires graph=")
-        ranked = sorted(lg_ases, key=lambda x: (-len(graph.rel[x]), x))
+        ranked = sorted(audit_probes, key=lambda x: (-len(graph.rel[x]), x))
         audit_ids = ranked[:n_audit]
     else:
         audit_ids = [int(x) for x in
-                     rng.choice(lg_ases, size=n_audit, replace=False)]
+                     rng.choice(audit_probes, size=n_audit, replace=False)]
     task_ids = [int(g) for g in
-                rng.choice(probe_groups, size=n_task, replace=False)]
+                rng.choice(task_probes, size=n_task, replace=False)]
     schedule = ([('audit', x) for x in audit_ids]
                 + [('task', g) for g in task_ids])
     rng.shuffle(schedule)
@@ -44,8 +46,7 @@ def run_schedule(world, estimator, schedule, eval_points, groups):
     eval_set = set(eval_points)
     with inference_mode(world):
         for i, (kind, x) in enumerate(schedule, start=1):
-            obs = (world.traceroute(x) if kind == 'task'
-                   else world.looking_glass(x))
+            obs = world.measure(x)  # one device; kind only tags the pool
             estimator.observe(x, obs)
             if i in eval_set or i == len(schedule):
                 snapshots[i] = estimator.predict_all(groups)
@@ -164,8 +165,8 @@ def run_adaptive(world, estimator, budget, eval_points, groups, picker,
     groups_sample, rng) -> (kind, id). Each candidate is used at most
     once. locked=False is for the oracle picker only (the sanctioned
     cheat)."""
-    task_cands = set(world.probe_groups)
-    audit_cands = set(world.lg_ases)
+    task_cands = set(world.task_probes)
+    audit_cands = set(world.audit_probes)
     snapshots = {}
     eval_set = set(eval_points)
     ctx = inference_mode(world) if locked else contextlib.nullcontext()
@@ -180,12 +181,10 @@ def run_adaptive(world, estimator, budget, eval_points, groups, picker,
             kind, x = picker(estimator, sorted(task_cands),
                              sorted(audit_cands), sample, rng)
             if kind == 'task':
-                obs = world.traceroute(x)
                 task_cands.discard(x)
             else:
-                obs = world.looking_glass(x)
                 audit_cands.discard(x)
-            estimator.observe(x, obs)
+            estimator.observe(x, world.measure(x))
             last = i
             if i in eval_set:
                 snapshots[i] = estimator.predict_all(groups)

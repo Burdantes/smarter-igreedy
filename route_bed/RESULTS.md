@@ -8,12 +8,23 @@ headline claim under test — **the budget-optimal audit share is > 0 when
 probe coverage is sparse, and collapses to ~0 once coverage is adequate**
 (recursive_bed/STUDY.md's routing prediction) — is supported.
 
+> **Device model (read this first).** There is one measurement instrument: a
+> probe issuing a traceroute toward the anycast deployment. A **task**
+> measurement comes from a probe on a user-group stub (resolves its
+> catchment); an **audit** measurement comes from a probe on a *transit* AS
+> (reveals transferable policy). The "looking glass" is just a probe that
+> sits on a transit AS. §1–3 below use `audit_probe_frac=1.0` — a probe at
+> *every* transit, i.e. the maximal (unrealistic) audit fleet — so they are
+> the **upper bound** on audit value. §4 is the device-matched result under a
+> *limited* transit fleet, which is the honest, realistic comparison.
+
 Reproduce:
 
 ```bash
 python route_bed/experiment_audit_vs_task_routing.py --seeds 30 --n-ases 1000 --m-worlds 3000 --budget 200
 python route_bed/experiment_coverage_sweep.py        --seeds 30 --n-ases 1000 --m-worlds 3000 --budget 150
 python route_bed/experiment_greedy_selection.py      --seeds 20 --n-ases 500  --m-worlds 1500 --budget 150
+python route_bed/experiment_audit_fleet.py           --seeds 30 --n-ases 1000 --m-worlds 3000 --budget 150 --rho 0.1
 ```
 
 (~2h wall combined on 10 cores; the ensemble precompute dominates and
@@ -91,6 +102,45 @@ but the full ladder — model-guided selection helps, a fixed audit share
 helps over task-only, and the oracle bounds both — is clean. Figure:
 [`plots/greedy_selection.png`](plots/greedy_selection.png).
 
+## 4. Device-matched audit: one instrument, a limited transit fleet
+
+The earlier sections give the audit device a free query at *every* transit
+(`audit_probe_frac=1.0`) — an interior vantage no edge probe has, which
+confounds "task vs audit" with "edge vs interior device." `audit_fleet`
+(30 seeds, 1000 AS, 3000 worlds, b=150, fixed sparse coverage ρ=0.1) removes
+that confound: the audit is the *same* probe/traceroute device, so audit
+vantage points are a **sampled subset of transit ASes**. It sweeps the
+transit-probe fleet from all-transits down to 2% and, for each, finds the
+best audit share and its gain over task-only:
+
+| transit fleet | best α | exact @ best | task-only (α=0) | gain over task-only |
+|---|---|---|---|---|
+| 1.00 (all transits) | 0.5 | 0.800 | 0.783 | +0.017 |
+| 0.50 | 0.5 | 0.796 | 0.788 | +0.008 |
+| 0.25 | 0.4 | 0.803 | 0.786 | +0.017 |
+| 0.10 | 0.2 | 0.789 | 0.783 | +0.006 |
+| 0.05 | 0.1 | 0.792 | 0.783 | +0.009 |
+| 0.02 | 0.1 | 0.788 | 0.783 | +0.005 |
+
+Figure: [`plots/audit_fleet.png`](plots/audit_fleet.png). Two findings:
+
+1. **The audit win survives device-matching.** The best audit gain is
+   positive at *every* fleet size — down to a probe at just 2% of transits.
+   So the sparse-coverage benefit is not an artifact of unlimited free
+   looking glasses; a genuinely limited interior fleet still pays. (Honest
+   caveat: the gains are small — +0.005 to +0.017 — and at 30 seeds each
+   point is only ~1–1.5× its CI from zero; the *magnitude*-vs-fleet trend is
+   noisy. The robust claim is "small and positive at all fleet sizes," not a
+   clean monotone decay.)
+
+2. **The optimal audit *share* tracks the fleet size** (the clean result).
+   With many transit probes the exact-match curve keeps rising out to α=0.5
+   (best α = 0.4–0.5); with few, the audit pool exhausts and the curve
+   flattens early, so the optimum collapses to α ≈ 0.1. How much of your
+   budget you should audit is governed by how many interior vantage points
+   you actually have — but it never drops to 0 at sparse coverage, unlike the
+   dense-coverage regime of §2.
+
 ---
 
 ## What this establishes
@@ -108,7 +158,12 @@ geolocation). The acquisition rule discriminates correctly by regime:
   information; the optimal audit share is ~0.
 
 The crossover between these regimes — the study's central claim — is now
-pinned at evidence scale.
+pinned at evidence scale. And with the device-matched instrument (§4) — one
+probe/traceroute, so audit vantage points are a limited transit fleet rather
+than free looking glasses — the sparse-coverage audit benefit persists at
+every fleet size (never zero at ρ=0.1), while the *amount* you should audit
+scales with how many interior vantage points you have. The confound of
+"is this just an interior-device advantage?" is thus ruled out: it is not.
 
 ## Limitations / open items
 

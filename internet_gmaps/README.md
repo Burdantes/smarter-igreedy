@@ -47,6 +47,10 @@ external callers `sys.path.append(<repo>/internet_gmaps)`).
     ⚠️ the disk cache grows at ~250 KB × n_vps × realized classes
     (measured 22 GB at 1000 VPs); it is safe to delete — fields
     rebuild lazily.
+- `anchor_routing.py` — batch CLI: fiber routing distance (open
+  shortest-fiber km, plus GCD) from a list of anchor cities to every GeoNames
+  city above a population threshold. Gazetteers auto-fetch into
+  `data/raw/geonames/`.
 - `mesh_data.py` — single entry point for ground-truth RTTs: merges the
   parent's daily-dump mesh (`../cache/cached_target_data.pkl`) with the
   live campaign (min-RTT wins, SOL-suspect probes excluded).
